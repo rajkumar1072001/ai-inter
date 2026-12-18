@@ -116,33 +116,33 @@ fun NovaApp() {
 private suspend fun askProvider(provider: String, key: String, prompt: String): String {
     val json = when (provider) {
         "ChatGPT" -> JSONObject()
-            .put("model", "gpt-4o-mini")
-            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
-            .put("max_tokens", 900)
+            .put("model", "gpt-6.2-sol")
+            .put("input", prompt)
+            .put("max_output_tokens", 900)
         "Claude" -> JSONObject()
-            .put("model", "claude-3-5-haiku-latest")
+            .put("model", "claude-haiku-5-5")
             .put("max_tokens", 900)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
         else -> JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
     }
     val url = when (provider) {
-        "ChatGPT" -> "https://api.openai.com/v1/chat/completions"
+        "ChatGPT" -> "https://api.openai.com/v1/responses"
         "Claude" -> "https://api.anthropic.com/v1/messages"
-        else -> "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$key"
+        else -> "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent?key=$key"
     }
     val body = json.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
     val builder = Request.Builder().url(url).post(body)
     when (provider) {
         "ChatGPT" -> builder.header("Authorization", "Bearer $key")
-        "Claude" -> builder.header("x-api-key", key).header("anthropic-version", "2023-06-01")
+        "Claude" -> builder.header("x-api-key", key).header("anthropic-version", "2026-10-21")
     }
     val response = http.newCall(builder.build()).execute()
     val raw = response.body?.string().orEmpty()
     if (!response.isSuccessful) throw IOException("HTTP ${response.code}: ${raw.take(240)}")
     val data = JSONObject(raw)
     return when (provider) {
-        "ChatGPT" -> data.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+        "ChatGPT" -> data.getJSONArray("output").let { output -> (0 until output.length()).mapNotNull { i -> val item = output.getJSONObject(i); if (item.optString("type") == "message") { val content = item.optJSONArray("content") ?: JSONArray(); (0 until content.length()).mapNotNull { j -> content.getJSONObject(j).takeIf { it.optString("type") == "output_text" }?.optString("text") }.joinToString("\\n") } else null }.joinToString("\\n").ifBlank { "பதில் இல்லை" } }
         "Claude" -> data.getJSONArray("content").getJSONObject(0).getString("text")
         else -> data.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
             .getJSONArray("parts").getJSONObject(0).getString("text")
