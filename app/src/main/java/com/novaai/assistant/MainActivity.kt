@@ -19,7 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -89,109 +89,7 @@ fun NovaApp() {
                         focusedBorderColor = cyan, unfocusedBorderColor = violet
                     )
                 )
-                Button(
-                    enabled = !busy && prompt.isNotBlank(),
-                    onClick = {
-                        val q = prompt.trim()
-                        prompt = ""
-                        lines.add(ChatLine("நீங்கள்", q, true))
-                        busy = true
-                        // API calls are performed below through the composable coroutine scope.
-                    }
-                ) { Text("அனுப்பு") }
-            }
-        }) { padding ->
-            val scope = rememberCoroutineScope()
-            // The send action is handled by the button below using this scope.
-            Column(Modifier.padding(padding).fillMaxSize().background(
-                Brush.verticalGradient(listOf(navy, Color(0xFF111B3D), navy))
-            ).padding(horizontal = 14.dp)) {
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        Modifier.size(76.dp).background(
-                            Brush.linearGradient(listOf(Color(0xFF7B5CFF), Color(0xFF13CDEB), Color(0xFF252F68))),
-                            CircleShape
-                        ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("✦", color = Color.White, style = MaterialTheme.typography.displayMedium)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("NOVA • 3D ANIME", color = cyan, fontWeight = FontWeight.Bold)
-                        Text("ChatGPT  ·  Claude  ·  Gemini", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                        Text("மாதிரி தேர்வு", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                        Box {
-                            OutlinedButton(onClick = { menu = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-                                Text(model)
-                            }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                listOf("அனைத்தும்", "ChatGPT", "Claude", "Gemini").forEach { item ->
-                                    DropdownMenuItem(text = { Text(item) }, onClick = { model = item; menu = false })
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(lines) { line ->
-                        Column(
-                            Modifier.fillMaxWidth().background(
-                                if (line.fromUser) Color(0xFF20365A) else panel,
-                                RoundedCornerShape(16.dp)
-                            ).padding(12.dp)
-                        ) {
-                            Text(line.who, color = if (line.fromUser) cyan else violet, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(4.dp))
-                            Text(line.body, color = Color.White)
-                        }
-                    }
-                    if (busy) item { Text("NOVA பதில் தயாரிக்கிறது…", color = cyan) }
-                }
-                // Separate send control keeps the network work in a lifecycle-aware coroutine.
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.End) {
-                    Button(enabled = !busy && prompt.isNotBlank(), onClick = {
-                        val q = prompt.trim()
-                        prompt = ""
-                        lines.add(ChatLine("நீங்கள்", q, true))
-                        busy = true
-                        scope.launch {
-                            val selected = model
-                            val results = mutableListOf<Pair<String, String>>()
-                            val requested = when (selected) {
-                                "ChatGPT" -> listOf("ChatGPT")
-                                "Claude" -> listOf("Claude")
-                                "Gemini" -> listOf("Gemini")
-                                else -> listOf("ChatGPT", "Claude", "Gemini")
-                            }
-                            for (provider in requested) {
-                                val key = when (provider) {
-                                    "ChatGPT" -> openAiKey
-                                    "Claude" -> claudeKey
-                                    else -> geminiKey
-                                }
-                                if (key.isBlank()) {
-                                    results.add(provider to "API key சேர்க்கப்படவில்லை. மேலே API KEYS-ல் சேர்க்கவும்.")
-                                } else {
-                                    val answer = try {
-                                        withContext(Dispatchers.IO) { askProvider(provider, key, q) }
-                                    } catch (e: Exception) {
-                                        "இணைப்பு பிழை: ${e.message ?: "மீண்டும் முயற்சிக்கவும்"}"
-                                    }
-                                    results.add(provider to answer)
-                                }
-                            }
-                            results.forEach { (name, answer) -> lines.add(ChatLine(name, answer, false)) }
-                            if (requested.size > 1) {
-                                val valid = results.filter { !it.second.startsWith("API key") && !it.second.startsWith("இணைப்பு பிழை") }
-                                if (valid.isNotEmpty()) {
-                                    lines.add(ChatLine("NOVA • ஒருங்கிணைப்பு", valid.joinToString("\n\n") { "${it.first}: ${it.second}" }, false))
-                                }
-                            }
-                            busy = false
-                        }
-                    }) { Text("அனுப்பு") }
+
                 }
             }
         }
